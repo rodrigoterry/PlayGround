@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Fireline — Battle Royale</title>
+  <style>
+    :root { --amber:#ffc52b; --cyan:#61d7ff; --red:#ff4c55; --glass:rgba(8,16,24,.72); }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#111820; color:white; font-family:Impact,Haettenschweiler,'Arial Narrow Bold',sans-serif; }
+    canvas { display:block; width:100%; height:100%; }
+    #hud { position:fixed; inset:0; pointer-events:none; text-shadow:0 2px 3px #000; }
+    #topbar { position:absolute; left:22px; right:22px; top:18px; display:flex; justify-content:space-between; align-items:flex-start; }
+    .brand { font-size:20px; letter-spacing:3px; transform:skew(-8deg); }
+    .brand b { color:var(--amber); }
+    .compass { position:absolute; left:50%; transform:translateX(-50%); top:-4px; width:min(420px,38vw); text-align:center; font-family:Arial,sans-serif; font-size:11px; color:#dfe9f1; }
+    .ticks { height:12px; margin-top:5px; background:repeating-linear-gradient(90deg,transparent 0,transparent 13px,rgba(255,255,255,.35) 14px,transparent 15px); border-top:1px solid rgba(255,255,255,.25); }
+    .zone { text-align:right; font-family:Arial,sans-serif; font-size:12px; }
+    .zone strong { display:block; font-size:18px; color:#bdeaff; }
+    #hpwrap { position:absolute; left:32px; bottom:28px; width:260px; }
+    #level { font-size:12px; color:#ddd; font-family:Arial,sans-serif; }
+    #hpbox { height:14px; margin-top:5px; background:rgba(0,0,0,.6); border:2px solid rgba(255,255,255,.5); transform:skew(-12deg); overflow:hidden; }
+    #hp { height:100%; width:100%; background:linear-gradient(90deg,#9ce84a,#e9f34d); box-shadow:0 0 12px #9ce84a; transition:width .15s; }
+    #hptext { position:absolute; right:-58px; bottom:-2px; font-family:Arial,sans-serif; font-size:13px; }
+    #ammo { position:absolute; right:32px; bottom:22px; display:flex; align-items:flex-end; gap:9px; }
+    #ammo strong { font-size:44px; line-height:.82; } #ammo span { font-family:Arial,sans-serif; color:#aaa; }
+    #weapon { position:absolute; right:34px; bottom:76px; font-family:Arial,sans-serif; font-size:11px; text-align:right; color:#ddd; }
+    #kills { position:absolute; right:32px; top:62px; font-family:Arial,sans-serif; text-align:right; }
+    #kills b { color:var(--amber); font-size:25px; }
+    #minimap { position:absolute; right:28px; top:100px; width:150px; height:150px; border:2px solid rgba(255,255,255,.55); border-radius:50%; background:radial-gradient(circle at 50% 55%,rgba(75,143,91,.9),rgba(31,91,63,.95)); box-shadow:0 4px 18px rgba(0,0,0,.5); overflow:hidden; }
+    #minimap canvas { width:100%; height:100%; }
+    #crosshair { position:absolute; left:50%; top:50%; width:26px; height:26px; transform:translate(-50%,-50%); }
+    #crosshair:before,#crosshair:after { content:""; position:absolute; background:rgba(255,255,255,.9); box-shadow:0 0 2px #000; }
+    #crosshair:before { left:12px; top:2px; width:2px; height:22px; } #crosshair:after { left:2px; top:12px; width:22px; height:2px; }
+    #message { position:absolute; left:50%; top:25%; transform:translateX(-50%); font-size:28px; letter-spacing:2px; opacity:0; transition:.25s; }
+    #message.show { opacity:1; }
+    #killfeed { position:absolute; left:22px; top:68px; font-family:Arial,sans-serif; font-size:12px; }
+    #start,#end { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:linear-gradient(90deg,rgba(5,10,15,.94),rgba(5,10,15,.45),rgba(5,10,15,.85)); pointer-events:auto; z-index:20; }
+    .panel { width:min(520px,86vw); text-align:left; }
+    .panel h1 { margin:0; font-size:clamp(54px,9vw,92px); line-height:.82; letter-spacing:-3px; transform:skew(-5deg); }
+    .panel h1 span { color:var(--amber); }
+    .panel h2 { font-family:Arial,sans-serif; font-size:13px; letter-spacing:7px; color:#b6c5cf; margin:18px 0 28px; }
+    .panel p { font-family:Arial,sans-serif; color:#bfcad1; max-width:410px; line-height:1.6; }
+    button { border:0; color:#171a1d; background:var(--amber); font:900 16px Arial,sans-serif; letter-spacing:1px; padding:16px 38px; transform:skew(-7deg); cursor:pointer; box-shadow:8px 8px 0 rgba(0,0,0,.35); }
+    button:hover { background:#ffe066; }
+    #end { display:none; }
+    #touch { display:none; position:absolute; inset:0; pointer-events:none; }
+    .stick { position:absolute; left:25px; bottom:90px; width:120px; height:120px; border:2px solid rgba(255,255,255,.25); border-radius:50%; background:rgba(0,0,0,.12); pointer-events:auto; }
+    .stick:after { content:""; position:absolute; width:48px;height:48px;left:36px;top:36px;border-radius:50%;background:rgba(255,255,255,.18); }
+    #fire { position:absolute; right:24px; bottom:145px; width:82px; height:82px; border-radius:50%; border:2px solid rgba(255,255,255,.4); background:rgba(255,80,65,.28); pointer-events:auto; font-size:12px; }
+    @media(pointer:coarse), (max-width:700px) { #touch { display:block; } #hpwrap { left:18px; bottom:18px; width:180px;} #ammo {right:18px;bottom:18px}.brand{display:none}.compass{top:12px}.zone{font-size:10px} #minimap{width:105px;height:105px;right:14px;top:58px} #weapon{bottom:64px;right:18px} #kills{top:20px;right:14px} #killfeed{display:none} #crosshair{display:none} }
+  </style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="topbar"><div class="brand">FIRE<b>LINE</b></div><div class="compass">NW &nbsp; 345 &nbsp; N &nbsp; 15 &nbsp; NE<div class="ticks"></div></div><div class="zone">SAFE ZONE<strong id="zone">2:30</strong></div></div>
+  <div id="kills">ALIVE &nbsp;<b id="alive">28</b></div><div id="killfeed"></div>
+  <div id="minimap"><canvas id="map" width="150" height="150"></canvas></div>
+  <div id="crosshair"></div><div id="message"></div>
+  <div id="hpwrap"><div id="level">LV. 1 &nbsp; • &nbsp; SCOUT</div><div id="hpbox"><div id="hp"></div></div><div id="hptext" id="hptext">100</div></div>
+  <div id="weapon">SCAR-L &nbsp; <span style="color:#ffc52b">AUTO</span></div><div id="ammo"><strong id="ammoNum">30</strong><span>/ 120</span></div>
+  <div id="touch"><div id="stick" class="stick"></div><button id="fire">FIRE</button></div>
+</div>
+<div id="start"><div class="panel"><h1>FIRE<span>LINE</span></h1><h2>BATTLE ROYALE</h2><p>Drop into Sector 7. Loot fast, survive the storm, and be the last operator standing.</p><button id="play">DEPLOY</button></div></div>
+<div id="end"><div class="panel"><h1 id="endTitle">VICTORY</h1><h2 id="endSub">SECTOR 7 SECURED</h2><p id="endStats"></p><button id="again">PLAY AGAIN</button></div></div>
+<script src="game.js"></script>
+</body>
+</html>
